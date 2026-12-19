@@ -58,6 +58,21 @@ public struct L10n: Sendable {
         if Calendar.current.isDate(date, inSameDayAs: now) { return format("date.today", time) }
         return date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(locale))
     }
+    public func credits(_ credits: CreditBalance) -> String {
+        guard !credits.unlimited else { return text("credits.unlimited") }
+        guard let balance = credits.balance else { return "—" }
+        return balance.formatted(.number.precision(.fractionLength(0)).locale(locale))
+    }
+    public func freeResets(_ resets: FreeResets) -> String {
+        guard let expiry = resets.expiresAt else { return format("credits.resetCount", resets.count) }
+        return format("credits.resetCountUntil", resets.count,
+                      expiry.formatted(.dateTime.month(.abbreviated).day().locale(locale)))
+    }
+    public func extraUsage(_ usage: ExtraUsage) -> String {
+        let style = FloatingPointFormatStyle<Double>.Currency(code: usage.currency).locale(locale)
+        guard let limit = usage.limit else { return usage.used.formatted(style) }
+        return format("extra.value", usage.used.formatted(style), limit.formatted(style))
+    }
     public func timestamp(_ date: Date) -> String {
         date.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(locale))
     }

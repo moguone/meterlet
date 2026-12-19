@@ -47,6 +47,37 @@ public enum CodexLimitsParser {
             }
         }
         guard !windows.isEmpty else { throw UsageError.noUsage(.codex) }
-        return UsageSnapshot(provider: .codex, windows: windows, fetchedAt: now)
+        let (credits, freeResets) = extras(data, now: now)
+        return UsageSnapshot(provider: .codex, windows: windows, fetchedAt: now,
+                             credits: credits, freeResets: freeResets)
+    }
+
+    /// Read separately so an unexpected shape never hides the rate limits.
+    static func extras(_ data: Data, now: Date) -> (CreditBalance?, FreeResets?) {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (nil, nil) }
+        let bucket = ((root["rateLimitsByLimitId"] as? [String: Any])?["codex"] as? [String: Any])
+            ?? (root["rateLimits"] as? [String: Any])
+        var credits: CreditBalance?
+        if let value = bucket?["credits"] as? [String: Any] {
+            if value["unlimited"] as? Bool == true {
+                credits = CreditBalance(balance: nil, unlimited: true)
+            } else if value["hasCredits"] as? Bool == true, let balance = jsonNumber(value["balance"]), balance >= 0 {
+                credits = CreditBalance(balance: balance)
+            }
+        }
+        var resets: FreeResets?
+        if let value = root["rateLimitResetCredits"] as? [String: Any] {
+            // `credits` holds detail rows that the backend may cap, so `availableCount` is the total.
+            // Details only supply the expiry date and exclude rows already known to be expired.
+            let details = (value["credits"] as? [[String: Any]] ?? [])
+                .filter { $0["status"] as? String == "available" }
+                .map { jsonNumber($0["expiresAt"]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil } }
+            let expired = details.filter { $0.map { $0 <= now } ?? false }.count
+            let upcoming = details.compactMap { $0 }.filter { $0 > now }
+            let total = jsonNumber(value["availableCount"]).flatMap { $0 >= 0 ? Int($0) : nil } ?? details.count
+            let count = total - expired
+            if count > 0 { resets = FreeResets(count: count, expiresAt: upcoming.min()) }
+        }
+        return (credits, resets)
     }
 }

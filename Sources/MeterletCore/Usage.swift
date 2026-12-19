@@ -39,15 +39,57 @@ public struct UsageWindow: Codable, Equatable, Sendable, Identifiable {
     public func isExpired(at now: Date) -> Bool { resetsAt.map { $0 <= now } ?? false }
 }
 
+/// Prepaid Codex credits. `balance` is in Codex credits, not a currency.
+public struct CreditBalance: Codable, Equatable, Sendable {
+    public var balance: Double?
+    public var unlimited: Bool
+    public init(balance: Double?, unlimited: Bool = false) {
+        self.balance = balance
+        self.unlimited = unlimited
+    }
+}
+
+/// One-time rate limit resets granted to the account.
+public struct FreeResets: Codable, Equatable, Sendable {
+    public var count: Int
+    public var expiresAt: Date?
+    public init(count: Int, expiresAt: Date? = nil) {
+        self.count = count
+        self.expiresAt = expiresAt
+    }
+}
+
+/// Pay-as-you-go usage beyond plan limits, in major currency units for the current month.
+public struct ExtraUsage: Codable, Equatable, Sendable {
+    public var isEnabled: Bool
+    public var used: Double
+    public var limit: Double?
+    public var currency: String
+    public init(isEnabled: Bool, used: Double, limit: Double?, currency: String) {
+        self.isEnabled = isEnabled
+        self.used = used
+        self.limit = limit
+        self.currency = currency
+    }
+}
+
 public struct UsageSnapshot: Codable, Equatable, Sendable {
     public var provider: ProviderID
     public var windows: [UsageWindow]
     public var fetchedAt: Date
+    // Optional so snapshots cached by earlier versions still decode.
+    public var credits: CreditBalance?
+    public var freeResets: FreeResets?
+    public var extraUsage: ExtraUsage?
 
-    public init(provider: ProviderID, windows: [UsageWindow], fetchedAt: Date = .now) {
+    public init(provider: ProviderID, windows: [UsageWindow], fetchedAt: Date = .now,
+                credits: CreditBalance? = nil, freeResets: FreeResets? = nil, extraUsage: ExtraUsage? = nil) {
         self.provider = provider
         self.windows = windows
         self.fetchedAt = fetchedAt
+        self.credits = credits
+        self.freeResets = freeResets
+        self.extraUsage = extraUsage
     }
 
     public var primary: UsageWindow? { windows.first(where: \.isPrimary) ?? windows.first }
@@ -65,6 +107,19 @@ public struct UsageSnapshot: Codable, Equatable, Sendable {
               !window.isExpired(at: now) else { return "—" }
         return window.percentText
     }
+}
+
+/// A finite JSON number, or a numeric string. Booleans are rejected.
+func jsonNumber(_ value: Any?) -> Double? {
+    let result: Double?
+    if let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() {
+        result = number.doubleValue
+    } else if let text = value as? String {
+        result = Double(text.trimmingCharacters(in: .whitespaces))
+    } else {
+        result = nil
+    }
+    return result.flatMap { $0.isFinite ? $0 : nil }
 }
 
 public enum UsageError: Error, Equatable, Sendable {
