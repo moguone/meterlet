@@ -200,11 +200,9 @@ func claudeErrorsDoNotBecomeZeroUsage(text: String, error: UsageError) throws {
     let data = Data(#"""
     {"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":100,"windowDurationMins":10080},
       "credits":{"hasCredits":true,"unlimited":false,"balance":"57746.6589858334"}}},
-     "rateLimitResetCredits":{"availableCount":3,"credits":[
+     "rateLimitResetCredits":{"availableCount":2,"credits":[
       {"status":"available","expiresAt":1789500000},
-      {"status":"available","expiresAt":1789000000},
-      {"status":"available","expiresAt":1700000000},
-      {"status":"used","expiresAt":1787000000}]}}
+      {"status":"available","expiresAt":1789000000}]}}
     """#.utf8)
     let snapshot = try CodexLimitsParser.parse(data, now: now)
     #expect(snapshot.windows.map(\.usedPercent) == [100])
@@ -214,6 +212,27 @@ func claudeErrorsDoNotBecomeZeroUsage(text: String, error: UsageError) throws {
     #expect(L10n(.en).credits(snapshot.credits!) == "57,747")
     #expect(L10n(.en).freeResets(FreeResets(count: 1)) == "1 left")
     #expect(L10n(.ja).freeResets(FreeResets(count: 1)) == "1回")
+}
+
+@Test func codexFreeResetCountTrustsTotalOverCappedDetails() throws {
+    func resets(_ summary: String) throws -> FreeResets? {
+        try CodexLimitsParser.parse(Data(#"{"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":5}}},"rateLimitResetCredits":\#(summary)}"#.utf8), now: now).freeResets
+    }
+    // The backend may cap the detail rows below the total.
+    #expect(try resets(#"{"availableCount":3,"credits":[{"status":"available","expiresAt":1789000000}]}"#)
+            == FreeResets(count: 3, expiresAt: Date(timeIntervalSince1970: 1789000000)))
+    #expect(try resets(#"{"availableCount":3,"credits":null}"#) == FreeResets(count: 3))
+    #expect(try resets(#"{"availableCount":2,"credits":[]}"#) == FreeResets(count: 2))
+    // A detail row already known to be expired is not counted, and its date is not shown.
+    #expect(try resets(#"{"availableCount":3,"credits":[{"status":"available","expiresAt":1700000000},{"status":"available","expiresAt":1789000000},{"status":"redeemed","expiresAt":1600000000}]}"#)
+            == FreeResets(count: 2, expiresAt: Date(timeIntervalSince1970: 1789000000)))
+    #expect(try resets(#"{"availableCount":1,"credits":[{"status":"available","expiresAt":1700000000}]}"#) == nil)
+    // Rows without an expiry never expire.
+    #expect(try resets(#"{"availableCount":1,"credits":[{"status":"available","expiresAt":null}]}"#) == FreeResets(count: 1))
+    // Without a usable total, fall back to the unexpired detail rows.
+    #expect(try resets(#"{"availableCount":"x","credits":[{"status":"available","expiresAt":1789000000},{"status":"available","expiresAt":1700000000}]}"#)
+            == FreeResets(count: 1, expiresAt: Date(timeIntervalSince1970: 1789000000)))
+    #expect(try resets(#"{"availableCount":0,"credits":[]}"#) == nil)
 }
 
 @Test func codexCreditsAreOptionalAndNeverBreakLimits() throws {
