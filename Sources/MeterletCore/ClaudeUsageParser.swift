@@ -69,7 +69,20 @@ public enum ClaudeUsageParser {
         guard !windows.isEmpty else {
             throw failure == .noUsage(.claude) ? UsageError.unavailable(.claude) : failure
         }
-        return UsageSnapshot(provider: .claude, windows: windows, fetchedAt: now)
+        return UsageSnapshot(provider: .claude, windows: windows, fetchedAt: now,
+                             extraUsage: extraUsage(rateLimits["extra_usage"]))
+    }
+
+    /// Amounts arrive in minor units (cents for USD).
+    static func extraUsage(_ value: Any?) -> ExtraUsage? {
+        guard let value = value as? [String: Any],
+              let currency = (value["currency"] as? String)?.uppercased(), currency.count == 3,
+              let used = jsonNumber(value["used_credits"]), used >= 0 else { return nil }
+        let places = jsonNumber(value["decimal_places"]).map { Int($0) }.flatMap { (0...4).contains($0) ? $0 : nil } ?? 2
+        let scale = pow(10, Double(places))
+        return ExtraUsage(isEnabled: value["is_enabled"] as? Bool == true, used: used / scale,
+                          limit: jsonNumber(value["monthly_limit"]).flatMap { $0 > 0 ? $0 / scale : nil },
+                          currency: currency)
     }
 
     public static func classifyFailure(_ text: String) -> UsageError {

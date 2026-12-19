@@ -48,7 +48,7 @@
 "settings.autoPath" = "自動検出";
 "settings.launch" = "ログイン時に起動";
 "settings.launchError" = "システム設定 → 一般 → ログイン項目で Meterlet を許可してください。";
-"settings.privacy" = "認証は公式 CLI が管理します。この Mac に保存するのは使用率とリセット時刻のみです。解析用の通信やアプリ専用サーバーはありません。";
+"settings.privacy" = "認証は公式 CLI が管理します。この Mac に保存するのは使用率・リセット時刻・クレジット残高のみです。解析用の通信やアプリ専用サーバーはありません。";
 "settings.energy" = "取得後は CLI を終了します。スリープ中は取得を停止し、低電力モードやエラー発生時は更新間隔を延ばします。";
 "settings.fable" = "Fable などのモデル別上限は、公式 CLI が返す場合に表示します。全体の使用率からは推測しません。";
 "settings.menu" = "メニューバーには既定で週間枠を表示します。設定でサービスごとに変更できます。マウスを重ねると対象の枠を確認できます。";
@@ -63,3 +63,11 @@
 "error.codexNotFound" = "Codex CLI が見つかりません。インストールするか、設定で場所を指定してください。";
 "error.claudeNotFound" = "Claude Code CLI が見つかりません。インストールするか、設定で場所を指定してください。";
 "error.claudeSignIn" = "「ターミナルで設定する」から Claude Code にログインしてください。";
+"credits.balance" = "クレジット残高";
+"credits.unlimited" = "無制限";
+"credits.freeResets" = "無料リセット";
+"credits.resetCount" = "%d回";
+"credits.resetCountUntil" = "%1$d回 · %2$@まで";
+"extra.title" = "追加使用量（今月）";
+"extra.off" = "オフ";
+"extra.value" = "%1$@ / %2$@";

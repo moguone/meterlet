@@ -17,7 +17,7 @@ Two compact rows fit into a fixed **48-point** menu bar item, leaving more room 
 
 **Click for the details:** each usage window, model-specific limits, reset time, countdown, and last successful fetch.
 
-<img src="docs/images/en/popover.png" width="360" alt="Meterlet showing sample Codex and Claude Code usage, including a separate Fable limit">
+<img src="docs/images/en/popover.png" width="360" alt="Meterlet showing sample Codex and Claude Code usage, including a separate Fable limit, the Codex credit balance, and Claude extra usage">
 
 *Images use sample data. Percentages mean the share of a subscription usage limit consumed; this is not a raw token counter or an API billing meter.*
 
@@ -26,6 +26,7 @@ Two compact rows fit into a fixed **48-point** menu bar item, leaving more room 
 - Shows Codex and Claude Code on separate menu bar rows, or just the provider you enable.
 - Displays the usage windows reported by the official CLIs. The menu bar defaults to weekly usage; choose a different window for each provider in Settings and hover over the menu item to identify it.
 - Shows Claude's Fable and other model-specific weekly limits **when reported**, without inferring them from the overall quota.
+- Shows the Codex credit balance and free rate limit resets, and Claude's extra usage for the month (spent / monthly limit), when the CLIs report them.
 - Includes English and Japanese, with a language selector and localized dates and countdowns.
 - Checks every five minutes by default. Choose 1, 5, 10, or 15 minutes; checks pause during sleep and slow down in Low Power Mode or after errors.
 - Offers optional launch at login. No background CLI is kept running between checks.
@@ -68,7 +69,7 @@ The first version with this feature must be installed manually; earlier versions
 
 Authentication stays in the official CLIs. Meterlet does not read or export auth tokens, API keys, browser cookies, conversations, or historical token logs. CLI output is parsed in memory and is not written to debug logs by the app.
 
-Only normalized percentages, window labels, reset times, and fetch timestamps are cached in `~/Library/Application Support/Meterlet/Usage/`, with owner-only file permissions. Preferences are stored in the app's standard macOS defaults. The official CLIs continue to manage their own authentication, local files, and service connections. App update checks contact GitHub for release information and downloads; usage data and CLI credentials are not included. Sparkle system profiling is disabled.
+Only normalized percentages, window labels, reset times, credit balances, and fetch timestamps are cached in `~/Library/Application Support/Meterlet/Usage/`, with owner-only file permissions. Preferences are stored in the app's standard macOS defaults. The official CLIs continue to manage their own authentication, local files, and service connections. App update checks contact GitHub for release information and downloads; usage data and CLI credentials are not included. Sparkle system profiling is disabled.
 
 During a check, Codex receives an app-server usage read; Claude receives an auth-status check and `/usage` in a private probe directory, with tools, hooks, MCP, plugins, and auto-updating disabled by its safe-mode options. No model prompt or chat turn is submitted. Each probe has a timeout, and its own subprocesses are stopped after completion or cancellation. Between checks, a one-shot timer waits for the next scheduled event.
 

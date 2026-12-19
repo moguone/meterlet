@@ -47,6 +47,37 @@ public enum CodexLimitsParser {
             }
         }
         guard !windows.isEmpty else { throw UsageError.noUsage(.codex) }
-        return UsageSnapshot(provider: .codex, windows: windows, fetchedAt: now)
+        let (credits, freeResets) = extras(data, now: now)
+        return UsageSnapshot(provider: .codex, windows: windows, fetchedAt: now,
+                             credits: credits, freeResets: freeResets)
+    }
+
+    /// Read separately so an unexpected shape never hides the rate limits.
+    static func extras(_ data: Data, now: Date) -> (CreditBalance?, FreeResets?) {
+        guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return (nil, nil) }
+        let bucket = ((root["rateLimitsByLimitId"] as? [String: Any])?["codex"] as? [String: Any])
+            ?? (root["rateLimits"] as? [String: Any])
+        var credits: CreditBalance?
+        if let value = bucket?["credits"] as? [String: Any] {
+            if value["unlimited"] as? Bool == true {
+                credits = CreditBalance(balance: nil, unlimited: true)
+            } else if value["hasCredits"] as? Bool == true, let balance = jsonNumber(value["balance"]), balance >= 0 {
+                credits = CreditBalance(balance: balance)
+            }
+        }
+        var resets: FreeResets?
+        if let value = root["rateLimitResetCredits"] as? [String: Any] {
+            if let list = value["credits"] as? [[String: Any]] {
+                let expiries = list.filter { $0["status"] as? String == "available" }
+                    .map { jsonNumber($0["expiresAt"]).flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil } }
+                    .filter { $0.map { $0 > now } ?? true }
+                if !expiries.isEmpty {
+                    resets = FreeResets(count: expiries.count, expiresAt: expiries.compactMap { $0 }.min())
+                }
+            } else if let count = jsonNumber(value["availableCount"]).map({ Int($0) }), count > 0 {
+                resets = FreeResets(count: count)
+            }
+        }
+        return (credits, resets)
     }
 }

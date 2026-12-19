@@ -195,11 +195,12 @@ final class UsageStore: ObservableObject {
         let time = Date()
         states[.codex] = ProviderState(snapshot: UsageSnapshot(provider: .codex, windows: [
             UsageWindow(id: "codex.primary", durationMinutes: 10_080, usedPercent: 28, resetsAt: time.addingTimeInterval(259_200), isPrimary: true),
-        ], fetchedAt: time))
+        ], fetchedAt: time, credits: CreditBalance(balance: 1_250),
+           freeResets: FreeResets(count: 1, expiresAt: time.addingTimeInterval(604_800))))
         states[.claude] = ProviderState(snapshot: UsageSnapshot(provider: .claude, windows: [
             UsageWindow(id: "session", durationMinutes: 300, usedPercent: 55, resetsAt: time.addingTimeInterval(2_880), isPrimary: true),
             UsageWindow(id: "weekly", durationMinutes: 10_080, usedPercent: 32, resetsAt: time.addingTimeInterval(432_000)),
             UsageWindow(id: "weekly.fable", scope: "Fable", durationMinutes: 10_080, usedPercent: 68, resetsAt: time.addingTimeInterval(432_000)),
-        ], fetchedAt: time))
+        ], fetchedAt: time, extraUsage: ExtraUsage(isEnabled: true, used: 12.4, limit: 50, currency: "USD")))
     }
 }

@@ -48,7 +48,7 @@
 "settings.autoPath" = "Detect automatically";
 "settings.launch" = "Launch at login";
 "settings.launchError" = "Allow Meterlet in System Settings → General → Login Items.";
-"settings.privacy" = "Your official CLIs manage sign-in. Only usage numbers and reset times are saved on this Mac. Meterlet has no analytics or application server.";
+"settings.privacy" = "Your official CLIs manage sign-in. Only usage numbers, reset times, and credit balances are saved on this Mac. Meterlet has no analytics or application server.";
 "settings.energy" = "CLIs exit after each check. Checks pause during sleep, slow down in Low Power Mode, and back off after errors.";
 "settings.fable" = "Fable and other model-specific limits appear when the official CLI reports them. They are never estimated from total usage.";
 "settings.menu" = "The menu bar shows weekly usage by default. Choose a window for each provider in Settings. Hover to see which window.";
@@ -63,3 +63,11 @@
 "error.codexNotFound" = "Codex CLI was not found. Install it or choose its location in Settings.";
 "error.claudeNotFound" = "Claude Code CLI was not found. Install it or choose its location in Settings.";
 "error.claudeSignIn" = "Sign in to Claude Code using Set up in Terminal.";
+"credits.balance" = "Credit balance";
+"credits.unlimited" = "Unlimited";
+"credits.freeResets" = "Free resets";
+"credits.resetCount" = "%d left";
+"credits.resetCountUntil" = "%1$d left · until %2$@";
+"extra.title" = "Extra usage (this month)";
+"extra.off" = "Off";
+"extra.value" = "%1$@ / %2$@";

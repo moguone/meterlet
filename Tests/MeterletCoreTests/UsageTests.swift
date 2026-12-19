@@ -59,7 +59,7 @@ private func fixture(_ file: String) throws -> Data {
 }
 
 @Test func languagesHaveMatchingTranslations() {
-    for key in ["settings.menuWindow", "settings.menu", "usage.title", "status.fableMissing", "error.signIn", "settings.privacy", "window.weekly", "error.codexNotFound", "error.claudeNotFound", "error.claudeSignIn", "error.updateCLI"] {
+    for key in ["settings.menuWindow", "settings.menu", "usage.title", "status.fableMissing", "error.signIn", "settings.privacy", "window.weekly", "error.codexNotFound", "error.claudeNotFound", "error.claudeSignIn", "error.updateCLI", "credits.balance", "credits.freeResets", "credits.resetCountUntil", "extra.title", "extra.off"] {
         #expect(L10n(.en).text(key) != key)
         #expect(L10n(.ja).text(key) != key)
         #expect(L10n(.en).text(key) != L10n(.ja).text(key))
@@ -194,4 +194,74 @@ func claudeErrorsDoNotBecomeZeroUsage(text: String, error: UsageError) throws {
     #expect(throws: error) { try ClaudeUsageParser.parse(result) }
     let assistant = try JSONSerialization.data(withJSONObject: ["type": "assistant", "message": ["content": [["text": text]]]])
     #expect(throws: error) { try ClaudeUsageParser.parse(assistant) }
+}
+
+@Test func codexReadsCreditBalanceAndAvailableFreeResets() throws {
+    let data = Data(#"""
+    {"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":100,"windowDurationMins":10080},
+      "credits":{"hasCredits":true,"unlimited":false,"balance":"57746.6589858334"}}},
+     "rateLimitResetCredits":{"availableCount":3,"credits":[
+      {"status":"available","expiresAt":1789500000},
+      {"status":"available","expiresAt":1789000000},
+      {"status":"available","expiresAt":1700000000},
+      {"status":"used","expiresAt":1787000000}]}}
+    """#.utf8)
+    let snapshot = try CodexLimitsParser.parse(data, now: now)
+    #expect(snapshot.windows.map(\.usedPercent) == [100])
+    #expect(snapshot.credits == CreditBalance(balance: 57746.6589858334))
+    #expect(snapshot.freeResets == FreeResets(count: 2, expiresAt: Date(timeIntervalSince1970: 1789000000)))
+    #expect(L10n(.ja).credits(snapshot.credits!) == "57,747")
+    #expect(L10n(.en).credits(snapshot.credits!) == "57,747")
+    #expect(L10n(.en).freeResets(FreeResets(count: 1)) == "1 left")
+    #expect(L10n(.ja).freeResets(FreeResets(count: 1)) == "1回")
+}
+
+@Test func codexCreditsAreOptionalAndNeverBreakLimits() throws {
+    let base = #"{"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":5},"credits":CREDITS}},"rateLimitResetCredits":RESETS}"#
+    func parse(_ credits: String, _ resets: String = "null") throws -> UsageSnapshot {
+        try CodexLimitsParser.parse(Data(base.replacingOccurrences(of: "CREDITS", with: credits)
+            .replacingOccurrences(of: "RESETS", with: resets).utf8), now: now)
+    }
+    #expect(try CodexLimitsParser.parse(fixture("codex.json"), now: now).credits == nil)
+    #expect(try parse(#"{"hasCredits":false,"unlimited":false,"balance":"0"}"#).credits == nil)
+    #expect(try parse(#"{"hasCredits":true,"unlimited":false,"balance":null}"#).credits == nil)
+    #expect(try parse(#"{"hasCredits":true,"unlimited":false,"balance":12.5}"#).credits == CreditBalance(balance: 12.5))
+    let unlimited = try parse(#"{"hasCredits":true,"unlimited":true,"balance":null}"#)
+    #expect(unlimited.credits == CreditBalance(balance: nil, unlimited: true))
+    #expect(L10n(.ja).credits(unlimited.credits!) == "無制限")
+    let odd = try parse(#""unexpected""#, #"{"availableCount":"x","credits":"y"}"#)
+    #expect(odd.windows.count == 1)
+    #expect(odd.credits == nil && odd.freeResets == nil)
+    #expect(try parse("null", #"{"availableCount":2}"#).freeResets == FreeResets(count: 2))
+    #expect(try parse("null", #"{"availableCount":0,"credits":[]}"#).freeResets == nil)
+}
+
+@Test func claudeReadsExtraUsageInMajorUnits() throws {
+    let snapshot = try ClaudeUsageParser.parse(fixture("claude-usage.jsonl"), now: now)
+    #expect(snapshot.extraUsage == ExtraUsage(isEnabled: false, used: 0, limit: 200, currency: "USD"))
+    #expect(L10n(.en).extraUsage(snapshot.extraUsage!) == "$0.00 / $200.00")
+    #expect(L10n(.ja).extraUsage(snapshot.extraUsage!) == "$0.00 / $200.00")
+    let custom = ClaudeUsageParser.extraUsage(["is_enabled": true, "used_credits": 1234, "monthly_limit": NSNull(),
+                                               "currency": "usd", "decimal_places": 2])
+    #expect(custom == ExtraUsage(isEnabled: true, used: 12.34, limit: nil, currency: "USD"))
+    #expect(L10n(.en).extraUsage(custom!) == "$12.34")
+    #expect(ClaudeUsageParser.extraUsage(["is_enabled": true, "used_credits": true, "currency": "USD"]) == nil)
+    #expect(ClaudeUsageParser.extraUsage(["used_credits": 1]) == nil)
+    #expect(ClaudeUsageParser.extraUsage(nil) == nil)
+}
+
+@Test func cacheReadsSnapshotsWithoutBalancesAndKeepsNewOnes() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let legacy = #"{"provider":"codex","fetchedAt":0,"windows":[{"id":"codex.primary","durationMinutes":10080,"usedPercent":5,"isPrimary":true}]}"#
+    try Data(legacy.utf8).write(to: directory.appendingPathComponent("codex.json"))
+    let cache = SnapshotCache(directory: directory)
+    #expect(cache.load(.codex)?.windows.count == 1)
+    #expect(cache.load(.codex)?.credits == nil)
+    var snapshot = try CodexLimitsParser.parse(fixture("codex.json"), now: now)
+    snapshot.credits = CreditBalance(balance: 10)
+    snapshot.freeResets = FreeResets(count: 1, expiresAt: now)
+    try cache.save(snapshot)
+    #expect(cache.load(.codex) == snapshot)
 }

@@ -60,7 +60,10 @@ struct UsagePopover: View {
             let state = store.state(provider)
             let windows = state.snapshot?.windows.count ?? 0
             let missingFable = provider == .claude && state.snapshot != nil && state.snapshot?.windows.contains(where: { $0.isFable }) == false
-            return height + 93 + CGFloat(windows) * 74 + (state.error == nil ? 0 : 76)
+            let extras = [state.snapshot?.credits != nil, state.snapshot?.freeResets != nil,
+                          state.snapshot?.extraUsage != nil].filter { $0 }.count
+            return height + 93 + CGFloat(windows) * 74 + CGFloat(extras) * 22 + (extras > 0 ? 8 : 0)
+                + (state.error == nil ? 0 : 76)
                 + (windows == 0 && state.error == nil ? 40 : 0) + (missingFable ? 46 : 0)
         }
         return min(680, max(180, sections + 94))
@@ -102,6 +105,7 @@ struct UsagePopover: View {
                     UsageWindowRow(window: window, provider: provider, l10n: l, now: now, stale: stale)
                         .padding(.bottom, 17)
                 }
+                balanceRows(snapshot).opacity(stale ? 0.5 : 1)
                 if provider == .claude && !snapshot.windows.contains(where: \.isFable) {
                     HStack(alignment: .top, spacing: 6) {
                         Image(systemName: "info.circle")
@@ -131,6 +135,47 @@ struct UsagePopover: View {
             .font(.system(size: 10)).foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 16)
+    }
+}
+
+extension UsagePopover {
+    @ViewBuilder
+    private func balanceRows(_ snapshot: UsageSnapshot) -> some View {
+        if snapshot.credits != nil || snapshot.freeResets != nil || snapshot.extraUsage != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                if let credits = snapshot.credits {
+                    BalanceRow(title: l.text("credits.balance"), value: l.credits(credits))
+                }
+                if let resets = snapshot.freeResets {
+                    BalanceRow(title: l.text("credits.freeResets"), value: l.freeResets(resets))
+                }
+                if let extra = snapshot.extraUsage {
+                    BalanceRow(title: l.text("extra.title"), value: l.extraUsage(extra),
+                               note: extra.isEnabled ? nil : l.text("extra.off"))
+                }
+            }
+            .padding(.bottom, 17)
+        }
+    }
+}
+
+struct BalanceRow: View {
+    let title: String
+    let value: String
+    var note: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(title).font(.system(size: 12))
+            if let note {
+                Text(note).font(.system(size: 10)).foregroundStyle(.secondary)
+                    .padding(.horizontal, 5).padding(.vertical, 1)
+                    .background(Capsule().fill(.primary.opacity(0.08)))
+            }
+            Spacer(minLength: 8)
+            Text(value).font(.system(size: 13, weight: .medium)).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
